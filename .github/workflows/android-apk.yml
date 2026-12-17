@@ -45,7 +45,12 @@ jobs:
           APK_VERSION_CODE: ${{ github.run_number }}
         run: |
           echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
-          gradle --no-daemon assembleRelease
+          # Maven Central иногда отвечает 429 (слишком много запросов) — пробуем ещё раз.
+          for i in 1 2 3; do
+            gradle --no-daemon assembleRelease && break
+            [ "$i" = 3 ] && exit 1
+            echo "Сборка не удалась (попытка $i), повтор через $((i*30)) с"; sleep $((i*30))
+          done
           cp app/build/outputs/apk/release/app-release.apk ../pyatyi-postulat.apk
 
       - uses: actions/upload-artifact@v4
