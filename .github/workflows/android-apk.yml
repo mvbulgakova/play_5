@@ -1,0 +1,66 @@
+name: Android APK
+
+# Собирает APK «Пятого Постулата» (игра внутри, работает без сети)
+# и выкладывает его в Releases — оттуда его можно скачать прямо на телефон.
+on:
+  push:
+    branches: [ main, 'ccr-*' ]
+    paths:
+      - 'index.html'
+      - '*.js'
+      - 'icons/**'
+      - 'android/**'
+      - 'tools/prepare-android-assets.py'
+      - '.github/workflows/android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.4'
+
+      - name: Файлы игры → assets
+        run: python3 tools/prepare-android-assets.py
+
+      - name: Сборка APK
+        working-directory: android
+        env:
+          APK_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          gradle --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk ../pyatyi-postulat.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pyatyi-postulat-apk
+          path: pyatyi-postulat.apk
+
+      - name: Выложить в Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" pyatyi-postulat.apk \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --latest \
+            --title "Пятый Постулат для Android · сборка ${{ github.run_number }}" \
+            --notes "Скачайте **pyatyi-postulat.apk** на телефон, откройте файл и разрешите установку из этого источника. Игра работает без интернета. Ветка: \`${{ github.ref_name }}\`, коммит ${{ github.sha }}."

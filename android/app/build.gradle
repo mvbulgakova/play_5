@@ -1,0 +1,54 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Номер версии приходит из CI (номер запуска), чтобы каждое новое APK ставилось поверх старого.
+def buildNo = (System.getenv('APK_VERSION_CODE') ?: '1') as int
+
+android {
+    namespace 'su.postulat.game'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "su.postulat.game"
+        minSdk 24
+        targetSdk 34
+        versionCode buildNo
+        versionName "1.0.${buildNo}"
+    }
+
+    // Один и тот же ключ во всех сборках: иначе Android откажется ставить обновление
+    // поверх прошлой версии. Ключ — обычный отладочный (пароль android), не секрет.
+    signingConfigs {
+        shared {
+            storeFile file('postulat-debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.shared
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Не сжимать ассеты игры — так WebView читает их быстрее.
+    androidResources {
+        noCompress += ['html', 'js', 'css', 'woff2', 'png', 'svg']
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.8.0'
+}
