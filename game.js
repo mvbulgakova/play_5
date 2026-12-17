@@ -891,11 +891,11 @@ const LEVELS={
     let signT=0;
     return {A,items:it,guards:[],roomTitles:false,
       objectives:S=>{const n=[0,1,2,3].filter(i=>S.got['corner'+i]).length;return [
-        {t:'Начертить выпускной квадрат у доски',done:S.stage>=1},
-        {t:'Пройти коридор мимо патруля (Ctrl — пригнуться)',done:S.stage>=2||n>0,locked:S.stage<1},
-        {t:'Обмерить углы комнаты №7 ('+n+'/4)',done:n===4,locked:S.stage<1},
-        {t:'Отнести отчёт Ортту',done:S.stage>=5,locked:S.stage<4},
-        {t:'Выйти из Академии',locked:S.stage<5}];},
+        {t:'Начертить выпускной квадрат у доски',done:S.stage>=1,k:'exam',at:()=>it[0].pos},
+        {t:'Пройти коридор мимо патруля ('+(TOUCH()?'«Присесть»':'Ctrl')+' — пригнуться)',done:S.stage>=2||n>0,locked:S.stage<1,k:'corridor',at:()=>[0.5,0.3,6.5,1]},
+        {t:'Обмерить углы комнаты №7 ('+n+'/4)',done:n===4,locked:S.stage<1,k:'corners',at:()=>nearestItem(/^corner/)},
+        {t:'Отнести отчёт Ортту',done:S.stage>=5,locked:S.stage<4,k:'report',at:()=>it.find(i=>i.id==='ortt').pos},
+        {t:'Выйти из Академии',locked:S.stage<5,k:'exit',at:()=>it.find(i=>i.id==='exit').pos}];},
       onSolve(pz){if(pz==='square'){S.stage=1;say('exam');setTimeout(()=>say('crouch'),9000);}},
       onPick(id){if(id.startsWith('corner')){const k=+id.slice(6),v=CH().corners[k];toast('Угол '+(k+1)+': '+v+'°');AU.tone(v===90?1200:1131,0.25,'sine',0.05);
           if([0,1,2,3].every(i=>S.got['corner'+i])){S.stage=3;say('measured');
@@ -908,7 +908,7 @@ const LEVELS={
           const pos=PATROL.a.map((v,i)=>v+(PATROL.b[i]-v)*w);const dir=Math.sin(PATROL.t*Math.PI)>=0?1:-1;P.pos=[...pos,1];P.dirE=[dir,0,0];
           const v=[p[0]-pos[0],p[1]-pos[1],p[2]-pos[2]],d=Math.hypot(...v),cosA=(v[0]*dir)/(d||1);
           const range=S.crouch?1.1:2.6;P.par=d<range+0.8&&cosA>0.6?Math.min(1,(range+0.8-d)/0.8):0;
-          if(d<range&&cosA>Math.cos(35*Math.PI/180)&&!campaign.lecturer){S.c.abs=[0.5,0.5,2.3];toast('Вас заметили. Отойдите в тень и пригнитесь (Ctrl).');AU.alert();
+          if(d<range&&cosA>Math.cos(35*Math.PI/180)&&!campaign.lecturer){S.c.abs=[0.5,0.5,2.3];toast('Вас заметили. Отойдите в тень и пригнитесь ('+(TOUCH()?'«Присесть»':'Ctrl')+').');AU.alert();
             document.getElementById('danger').style.opacity=0.8;setTimeout(()=>document.getElementById('danger').style.opacity=0,600);}}
         // П0.9: знак Ортта виден, только если обернуться, пока Вера уходит
         if(signT>0){signT-=dt;const O_=it.find(i=>i.id==='ortt').pos,f=A.basis(2),q=[O_[0]-p[0],O_[1]-p[1],O_[2]-p[2]],l=Math.hypot(...q);
@@ -940,11 +940,11 @@ const LEVELS={
       {name:'Чертёжник Пасх',route:A.route(['a1','a2'],2.2)}];
     const tut=S=>S.flags.tutWall&&S.flags.tutGuard&&S.flags.tutOff;
     return {A,items:it,guards:gd,
-      objectives:S=>[{t:'Найти реестр квартала 7-12 — Картотека',done:!!S.got.reg},
-        {t:'Найти комнату 281-го — дверь за Переходом',done:!!S.flags.dialDone,locked:!S.got.reg},
-        {t:'Забрать то, что оставил вычеркнутый',done:!!S.got.lens,locked:!S.flags.dialDone},
-        {t:'Линза: посмотреть сквозь стену'+(S.flags.tutWall?' ✓':'')+' · на стража'+(S.flags.tutGuard?' ✓':'')+' · выключить при ясности ниже 30%'+(S.flags.tutOff?' ✓':''),done:tut(S),locked:!S.got.lens},
-        {t:'Выбраться на крышу Архива',locked:!tut(S)}],
+      objectives:S=>[{t:'Найти реестр квартала 7-12 — Картотека',done:!!S.got.reg,k:'reg',at:()=>it[0].pos},
+        {t:'Найти комнату 281-го — дверь за Переходом',done:!!S.flags.dialDone,locked:!S.got.reg,k:'dial',at:()=>it.find(i=>i.id==='lock1').pos},
+        {t:'Забрать то, что оставил вычеркнутый',done:!!S.got.lens,locked:!S.flags.dialDone,k:'lens',at:()=>it.find(i=>i.id==='lens').pos},
+        {t:'Линза: посмотреть сквозь стену'+(S.flags.tutWall?' ✓':'')+' · на стража'+(S.flags.tutGuard?' ✓':'')+' · выключить при ясности ниже 30%'+(S.flags.tutOff?' ✓':''),done:tut(S),locked:!S.got.lens,k:'lenstut',at:S.flags.tutWall&&!S.flags.tutGuard?()=>nearestGuard():null},
+        {t:'Выбраться на крышу Архива',locked:!tut(S),k:'roof',at:()=>it.find(i=>i.id==='exit').pos}],
       onPick(id){if(id==='lens'){S.abil.lens=true;ui.obj();}},
       onSolve(pz){if(pz==='dial'){A.unseal('a2','a3');A.unseal('s1','a3');say('opened');}},
       onRoom(r){if(r===A.RI('a3'))say('room');
@@ -990,10 +990,10 @@ const LEVELS={
       {name:'Тюремщик Ерм',vr:6,route:A.route(['lock','yard'],2.5)}];
     const RACE=80;
     return {A,items:it,guards:gd,
-      objectives:S=>[{t:'Выбраться из камеры',done:!!S.flags.freed},
-        {t:'Отпереть шкаф в Кладовой улик: чертёжный стол',done:!!S.flags.gapDone,locked:!S.flags.freed},
-        {t:'Вернуть геодезический циркуль',done:!!S.got.compass,locked:!S.flags.gapDone},
-        {t:S.race?`Бежать к Шлюзу, пока Прямизна не сомкнулась — ${Math.max(0,Math.ceil(S.race.t))} с`:'Уйти через Шлюз',locked:!S.race}],
+      objectives:S=>[{t:'Выбраться из камеры',done:!!S.flags.freed,k:'freed'},
+        {t:'Отпереть шкаф в Кладовой улик: чертёжный стол',done:!!S.flags.gapDone,locked:!S.flags.freed,k:'gap',at:()=>it.find(i=>i.id==='desk_gap').pos},
+        {t:'Вернуть геодезический циркуль',done:!!S.got.compass,locked:!S.flags.gapDone,k:'compass',at:()=>it[0].pos},
+        {t:S.race?`Бежать к Шлюзу, пока Прямизна не сомкнулась — ${Math.max(0,Math.ceil(S.race.t))} с`:'Уйти через Шлюз',locked:!S.race,k:'race',at:()=>it.find(i=>i.id==='exit').pos}],
       mirror:()=>({g:2,R:RFm}),
       onRoom(r){
         if(r===R('cell')&&!S.flags.freed){S.flags.loops=(S.flags.loops||0)+1;const Mabs=mul(LOOP,mul(S.c.G,S.c.M));S.c={M:Mabs,G:I4(),par:0,cross:0};gs(S.c.M);foldRooms(S.c,A.g);S.room=R('bath');
@@ -1034,13 +1034,13 @@ const LEVELS={
       {name:'Надзиратель Филон',vr:7,route:A.route([[1.2,0.2,2],[1.8,0.8,2]],2)}];
     const fl=S=>S.room-100;
     return {A,items:it,guards:gd,
-      objectives:S=>{const o=[{t:'Измерить зал: мерный прибор на этаже 0',done:!!S.got.meter},
-        {t:'Пароль Криволинейных — чертёжный стол на этаже 2',done:!!S.flags.circDone},
-        {t:'Балкон Абсолюта: точки обзора ('+(S.flags.views||0)+'/3)',done:(S.flags.views||0)>=3,locked:!S.flags.circDone},
-        {t:'Встретить Сестру Орициклу',done:!!S.got.oricycla,locked:(S.flags.views||0)<3}];
-        if(S.choice==='evac')o.push({t:'Вывести жильцов: этаж 1 ('+(S.flags.evac||0)+'/2)',done:(S.flags.evac||0)>=2});
-        if(S.choice==='node')o.push({t:'Развести контакты верхнего узла Машины',done:!!S.flags.nodeOff});
-        if(S.choice)o.push({t:'Спуститься к люку в основании',locked:!S.flags.ch3done});
+      objectives:S=>{const I=id=>()=>it.find(i=>i.id===id).pos;const o=[{t:'Измерить зал: мерный прибор на этаже 0',done:!!S.got.meter,k:'meter',at:I('meter')},
+        {t:'Пароль Криволинейных — чертёжный стол на этаже 2',done:!!S.flags.circDone,k:'circ',at:I('desk_circ')},
+        {t:'Балкон Абсолюта: точки обзора ('+(S.flags.views||0)+'/3)',done:(S.flags.views||0)>=3,locked:!S.flags.circDone,k:'views',at:()=>nearestItem(/^v[123]$/,i=>!S.flags[i.id])},
+        {t:'Встретить Сестру Орициклу',done:!!S.got.oricycla,locked:(S.flags.views||0)<3,k:'oricycla',at:I('oricycla')}];
+        if(S.choice==='evac')o.push({t:'Вывести жильцов: этаж 1 ('+(S.flags.evac||0)+'/2)',done:(S.flags.evac||0)>=2,k:'evac',at:()=>nearestItem(/^(resident|child)$/,i=>!S.got[i.id])});
+        if(S.choice==='node')o.push({t:'Развести контакты верхнего узла Машины',done:!!S.flags.nodeOff,k:'node',at:I('node')});
+        if(S.choice)o.push({t:'Спуститься к люку в основании',locked:!S.flags.ch3done,k:'exit',at:I('exit')});
         return o;},
       onRoom(r){if(fl(S)===1){say('floor1');say('stealth');}if(fl(S)===2)say('floor2');},
       onLensOn(){say('lens');},
@@ -1090,14 +1090,15 @@ const LEVELS={
     const spawnK=()=>{const K=new Guard({name:'Циркулятор Кассель',kassel:true,route:A.route([[2.0,60],[2.4,20]],1.5)},S.guards.length);K.state='search';K.goal=A.pos();K.alert=0.5;return K;};
     const foot=()=>footOf(A.pos());
     return {A,items:it,guards:gd,
-      objectives:S=>{const n=[0,1,2,3].filter(k=>S.got['post'+k]).length,o=[{t:'Найти деревню изгнанников',done:!!S.flags.village}];
-        o.push({t:'Поговорить с Бернхардом',done:!!S.flags.task,locked:!S.flags.village});
-        o.push({t:'Пройти квадрат Бернхарда: вехи ('+n+'/4)',done:n===4,locked:!S.flags.task});
-        if(S.flags.hunt)o.push({t:'Уйти от Касселя: подняться выше h = 1 и идти к краю равнины',done:!!S.flags.edgeDone});
-        if(S.flags.edgeDone)o.push({t:'Сестра Орицикла у Машины',done:!!S.choice});
-        if(S.choice==='evac')o.push({t:'Вывести изгнанников ('+(S.flags.evac||0)+'/2)',done:(S.flags.evac||0)>=2});
-        if(S.choice==='reconf')o.push({t:'Перенастроить Машину Прямизны',done:!!S.flags.reconfDone});
-        if(S.choice)o.push({t:'Ворота к Цитадели',locked:!S.flags.decided});return o;},
+      objectives:S=>{const n=[0,1,2,3].filter(k=>S.got['post'+k]).length,I=id=>()=>it.find(i=>i.id===id).pos,o=[{t:'Найти деревню изгнанников',done:!!S.flags.village,k:'village',at:()=>V(0,0)}];
+        o.push({t:'Поговорить с Бернхардом',done:!!S.flags.task,locked:!S.flags.village,k:'bernhard',at:I('bernhard')});
+        o.push({t:'Пройти квадрат Бернхарда: вехи ('+n+'/4)',done:n===4,locked:!S.flags.task,k:'posts',at:()=>{const k=[0,1,2,3].find(k=>!S.got['post'+k]);return k==null?null:atHeight(posts[k],0.11);}});
+        if(n===4&&!S.flags.hunt)o.push({t:'Вернуться к Бернхарду: квадрат не замкнулся',k:'back',at:I('bernhard')});
+        if(S.flags.hunt)o.push({t:'Уйти от Касселя: подняться выше h = 1 и идти к краю равнины',done:!!S.flags.edgeDone,k:'edge',at:()=>atHeight(EDGE,1.1)});
+        if(S.flags.edgeDone)o.push({t:'Сестра Орицикла у Машины',done:!!S.choice,k:'ori',at:I('oricycla')});
+        if(S.choice==='evac')o.push({t:'Вывести изгнанников ('+(S.flags.evac||0)+'/2)',done:(S.flags.evac||0)>=2,k:'evac',at:()=>nearestItem(/^vill[12]$/,i=>!S.got[i.id])});
+        if(S.choice==='reconf')o.push({t:'Перенастроить Машину Прямизны',done:!!S.flags.reconfDone,k:'reconf',at:I('machine')});
+        if(S.choice)o.push({t:'Ворота к Цитадели',locked:!S.flags.decided,k:'gate',at:I('exit')});return o;},
       marks:S=>{const m=[{p:atHeight(O,0.16),c:'#ece5d6',r:6}];if(!S.flags.village)m.push({p:V(0,0),c:'#e8b866',r:11});
         for(let k=0;k<4;k++)if(S.flags.task&&!S.got['post'+k]&&(k===0||S.got['post'+(k-1)])){m.push({p:posts[k],c:'#6fd3ff',r:10});break;}
         if(S.flags.task)m.push({p:S0,c:'#ffffff',r:5});if(S.flags.hunt&&!S.flags.edgeDone)m.push({p:EDGE,c:'#ff8a6a',r:10});
@@ -1162,13 +1163,13 @@ const LEVELS={
     const K=()=>S.guards.find(g=>g.kassel);
     const mercy=()=>!(campaign.kchase>0)&&!(S.stats.kchase>0);
     return {A,items:it,guards:gd,
-      objectives:S=>{if(S.escape)return [{t:'Бежать из Цитадели — к Вратам, в обход ребра'+(S.escape.id==='postulate'?(K()&&!K().passive?' (охотится только Кассель)':' (никто не преследует)'):'')}];
-        const o=[{t:'Пройти Врата трёх геометрий',done:!!S.flags.gateOpen}];
-        o.push({t:'Найти зал украденных углов',done:!!S.flags.hall,locked:!S.flags.gateOpen});
-        o.push({t:'Главный реестр вычеркнутых',done:!!S.got.registry,locked:!S.flags.gateOpen});
-        o.push({t:'Подняться в Собор Прямых Углов',done:!!S.flags.sanct,locked:!S.flags.gateOpen});
-        if(S.flags.sanct)o.push({t:'Говорить с Архипрелатом Евклидом',done:!!S.flags.nodes});
-        if(S.flags.nodes)o.push({t:'Сердце Машин: выбрать узел и начертить',done:!!S.escape});return o;},
+      objectives:S=>{if(S.escape)return [{t:'Бежать из Цитадели — к Вратам, в обход ребра'+(S.escape.id==='postulate'?(K()&&!K().passive?' (охотится только Кассель)':' (никто не преследует)'):''),k:'escape',at:()=>it.find(i=>i.id==='flight').pos}];
+        const o=[{t:'Пройти Врата трёх геометрий',done:!!S.flags.gateOpen,k:'gate',at:()=>it[0].pos}];
+        o.push({t:'Найти зал украденных углов',done:!!S.flags.hall,locked:!S.flags.gateOpen,k:'hall',at:()=>hl});
+        o.push({t:'Главный реестр вычеркнутых',done:!!S.got.registry,locked:!S.flags.gateOpen,k:'registry',at:()=>it.find(i=>i.id==='registry').pos});
+        o.push({t:'Подняться в Собор Прямых Углов',done:!!S.flags.sanct,locked:!S.flags.gateOpen,k:'sanct',at:()=>sc});
+        if(S.flags.sanct)o.push({t:'Говорить с Архипрелатом Евклидом',done:!!S.flags.nodes,k:'euclid',at:()=>it.find(i=>i.id==='euclid').pos});
+        if(S.flags.nodes)o.push({t:'Сердце Машин: выбрать узел и начертить',done:!!S.escape,k:'heart',at:()=>hc});return o;},
       marks:S=>{const m=[];if(!S.flags.gateOpen)m.push({p:A.faceCenter('gate','nave'),c:'#e8b866',r:10});
         else if(!S.flags.nodes)m.push({p:sc,c:'#e8b866',r:10});else if(!S.escape)m.push({p:hc,c:'#6fd3ff',r:10});else m.push({p:gt,c:'#ffffff',r:11});return m;},
       start(){say('start');setTimeout(()=>!S.flags.gateOpen&&say('gates'),5200);},
@@ -1239,6 +1240,20 @@ const css=`
 #mobj li.done{color:var(--muted);text-decoration:line-through}
 #mobj li.done::before{content:"◆ "}
 #mobj li.locked{color:var(--muted);opacity:.6}
+#mobj ul{pointer-events:auto}#mobj li:not(.done):not(.locked){cursor:pointer}
+#mobj li.cur::after{content:" ?";display:inline-block;margin-left:6px;width:15px;height:15px;line-height:15px;border-radius:50%;border:1px solid var(--brass);color:var(--brass);font-size:10px;text-align:center;font-family:var(--mono);vertical-align:1px}
+#mguide{position:absolute;left:0;top:0;display:none;transform:translate(-50%,-50%);text-align:center;color:#ffe2a0;text-shadow:0 1px 6px #000;font-size:12px;white-space:nowrap}
+#mguide i{display:block;margin:0 auto 4px;width:22px;height:22px;border:2px solid #ffd27a;transform:rotate(45deg);box-shadow:0 0 14px #ffb84a,inset 0 0 8px #ffb84a;animation:p5guide 1.1s ease-in-out infinite}
+#mguide span{display:block;background:rgba(12,14,28,.72);border:1px solid rgba(214,163,90,.6);border-radius:3px;padding:3px 8px;line-height:1.35}
+#mguide-arr{position:absolute;left:0;top:0;display:none;font-size:34px;color:#ffd27a;text-shadow:0 0 14px #ffb84a,0 0 3px #000;transform-origin:50% 50%}
+@keyframes p5guide{0%,100%{transform:rotate(45deg) scale(1)}50%{transform:rotate(45deg) scale(1.25)}}
+#mhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 20px);overflow:auto;display:none;z-index:7;pointer-events:auto;background:radial-gradient(ellipse at top,#1c2140,#0b0e1a 75%);padding:14px 18px;box-shadow:0 20px 80px rgba(0,0,0,.7);font-family:var(--body)}
+#mhint.on{display:block;animation:p5fade .25s ease both}
+#mhint .ch{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--brass)}
+#mhint h4{margin:4px 0 10px;font-family:var(--display);font-weight:400;font-size:24px;line-height:1.15}
+#mhint p{font-family:var(--serif);font-size:15.5px;line-height:1.55;margin:0 0 8px}#mhint p.old{color:var(--muted);font-size:14px}
+#mhint .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#mtbl .hintbox{margin-top:6px;border-top:1px solid var(--line);padding-top:8px}#mtbl .hintbox p{color:#ffe2a0}
 #mbar{position:absolute;left:calc(16px + env(safe-area-inset-left,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;background:var(--panel);padding:4px 6px;min-width:240px}
 #mbar .lbl{display:flex;justify-content:space-between;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 #mbar .track{height:6px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden}
@@ -1360,6 +1375,7 @@ const css=`
 @media (prefers-reduced-motion:reduce){#mtitle .fx path,#mscreen .fx path{animation:none;stroke-dashoffset:0}#mscreen.on .card,#mdlg.on{animation:none}}
 @media (pointer:coarse){#mtouch{display:flex}#mpause{display:block}}
 #mtouch button.on{border-color:var(--brass);background:rgba(214,163,90,.28)}
+#mtouch #mt-where{border-color:#ffd27a;color:#ffe2a0}
 #mtouch button.act{background:rgba(214,163,90,.22);border-color:var(--brass);font-weight:600;font-size:15px}
 #mt-crouch{display:none}
 #mrot{position:fixed;inset:0;z-index:12;background:rgba(5,7,14,.94);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px;pointer-events:auto;font-family:var(--serif)}
@@ -1377,7 +1393,8 @@ const css=`
 @media (pointer:coarse) and (orientation:portrait){body.p5play:not(.p5rotok) #mrot{display:flex}}
 @media (pointer:coarse) and (max-height:520px){
   #mobj{max-width:40vw;top:calc(8px + env(safe-area-inset-top,0px))}#mobj .ch{font-size:9px}#mobj .rn{font-size:16px;margin:0 0 4px}#mobj ul{font-size:11px;gap:1px}
-  #mobj li.done{display:none}
+  #mobj li.done{display:none}#mobj li{padding:2px 0}
+  #mhint{padding:10px 14px}#mhint h4{font-size:19px;margin:2px 0 6px}#mhint p{font-size:14px;margin:0 0 5px}#mhint .row{margin-top:6px}
   #mbar{left:auto;right:calc(76px + env(safe-area-inset-right,0px));top:calc(10px + env(safe-area-inset-top,0px));bottom:auto!important;min-width:150px;gap:3px;padding:3px 6px}
   #mbar .lbl{font-size:9px}#mbar .track{height:4px}
   #mtouch{bottom:calc(152px + env(safe-area-inset-bottom,0px));grid-template-columns:repeat(2,50px);gap:6px}#mtouch button{width:50px;height:50px;font-size:10px}
@@ -1405,13 +1422,14 @@ hudEl.innerHTML=`<div id="mlensv"></div><div id="mind"></div>
 <div id="mbar" class="framed"><div class="lbl"><span>Дефект</span><span id="mmana" class="mono"></span></div><div class="track"><div class="fill" id="mfill"></div></div>
 <div class="lbl"><span>Ясность</span><span id="mclar" class="mono"></span></div><div class="track"><div class="fill" id="mcfill" style="background:linear-gradient(90deg,#2d6a8f,#7fd0ff 70%,#e2f6ff);box-shadow:0 0 10px #7fd0ff"></div></div>
 <div class="ab"><span id="ab-blink"><kbd>ПКМ</kbd>Рывок</span><span id="ab-lens" class="off"><kbd>V</kbd>Линза</span><span id="ab-decoy" class="off"><kbd>G</kbd>Зеркало σ</span><span><kbd>F</kbd>Действие</span></div></div>
-<div id="mlect" class="framed"></div><div id="mprompt"></div><div id="msub"></div><div id="mbark"></div><div id="mtitle"></div><div id="mtoast"></div>
+<div id="mlect" class="framed"></div><div id="mguide"><i></i><span></span></div><div id="mguide-arr">➤</div><div id="mprompt"></div><div id="msub"></div><div id="mbark"></div><div id="mtitle"></div><div id="mtoast"></div>
 <div id="mplaque" class="framed"><div class="hd" id="mpl-hd"></div><p id="mpl-x"></p><div class="k" id="mpl-k"></div></div>
-<div id="mtouch"><button id="mt-blink">Рывок</button><button id="mt-decoy">σ</button><button id="mt-lens">Линза</button><button id="mt-act" class="act">F</button><button id="mt-run">Бег</button><button id="mt-map">Карта</button><button id="mt-crouch">Присесть</button></div>
+<div id="mtouch"><button id="mt-blink">Рывок</button><button id="mt-decoy">σ</button><button id="mt-lens">Линза</button><button id="mt-act" class="act">F</button><button id="mt-run">Бег</button><button id="mt-map">Карта</button><button id="mt-crouch">Присесть</button><button id="mt-where">Куда?</button></div>
 <div id="mrot"><div>⟲</div><p>Поверните телефон горизонтально — так виден весь город.</p><button class="btn" id="mrot-x">Играть так</button></div>
 <button class="btn" id="mpause">II</button>`;
 document.getElementById('ui').appendChild(hudEl);
 const flash=document.createElement('div');flash.id='mflash';document.body.appendChild(flash);
+const hintEl=document.createElement('div');hintEl.id='mhint';hintEl.className='framed';document.body.appendChild(hintEl);
 const screen=document.createElement('div');screen.id='mscreen';document.body.appendChild(screen);
 const dlg=document.createElement('div');dlg.id='mdlg';dlg.className='framed';document.body.appendChild(dlg);
 const kleinC=document.createElement('canvas');kleinC.id='mklein';kleinC.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;opacity:0;transition:opacity .3s';document.body.appendChild(kleinC);
@@ -1502,6 +1520,11 @@ function doDecoy(){if(!S.abil.decoy){toast('Зеркала σ ещё нет');re
 function noise(at,loud){if(campaign.lecturer)return;for(const G of S.guards){if(G.sleep||G.passive)continue;const d=hyperbolicDistance(G.pos,at),sh=Math.sinh(d),h=loud/(1+sh*sh);
   if(h>0.08){G.alert=clamp(G.alert+0.6*h,0,1);G.heard=at.slice();if(G.state==='patrol'&&G.alert>0.15){G.state='suspect';G.timer=0;G.goal=at.slice();G.scan=null;bark(G,'suspect');}}}}
 function visibleItems(){return S.items.filter(it=>!S.got[it.id]&&(!it.cond||it.cond(S)));}
+const TOUCH=()=>matchMedia('(pointer:coarse)').matches;
+// ближайший ещё не взятый предмет, чей id подходит под шаблон (для указателя «Куда?»)
+function nearestItem(re,f){const p=S.A.pos();let b=null,bd=1e9;
+  for(const i of S.items){if(!re.test(i.id)||S.got[i.id]||(i.cond&&!i.cond(S))||(f&&!f(i)))continue;const d=S.A.dist(p,i.pos);if(d<bd){bd=d;b=i;}}return b?b.pos:null;}
+function nearestGuard(){const p=S.A.pos();let b=null,bd=1e9;for(const G of S.guards){if(G.sleep)continue;const d=hyperbolicDistance(p,G.pos);if(d<bd){bd=d;b=G;}}return b?b.pos:null;}
 function interactTarget(){const A=S.A,p=A.pos();
   for(const G of S.guards){if(G.sleep||G.state==='chase')continue;const d=hyperbolicDistance(p,G.pos);
     if(d<0.45){const ang=Math.acos(clamp(md(G.dir,dirTo(G.pos,p)),-1,1));
@@ -1665,16 +1688,29 @@ function openTable(kind,onWin){S.dlg=true;aiming=false;try{if(document.pointerLo
   tbl.innerHTML=`<canvas width="900" height="900"></canvas><div class="side"></div>`;tbl.classList.add('on');
   const cv=tbl.querySelector('canvas'),side=tbl.querySelector('.side');
   const close=won=>{tbl.classList.remove('on');tbl.innerHTML='';S.dlg=false;lock();if(won)onWin();};
-  ({gap:puzzleGap,circ:puzzleCirc,square:puzzleSquare,dial:puzzleDial,straightSq:puzzleStraight,breakEdge:puzzleBreak,compat:puzzleCompat})[kind](cv,side,close);}
+  ({gap:puzzleGap,circ:puzzleCirc,square:puzzleSquare,dial:puzzleDial,straightSq:puzzleStraight,breakEdge:puzzleBreak,compat:puzzleCompat})[kind](cv,side,close);
+  tableHints(kind,cv,side);}
+// Подсказки на столе: лесенка из STORY.hints.tables; стол может добавить свою (cv._hints) и показать решение (cv._onHint).
+function tableHints(kind,cv,side){const base=((STORY.hints||{}).tables||{})[kind==='straightSq'?'square':kind]||[];
+  const list=()=>cv._hints?cv._hints(base):base;if(!list().length)return;
+  const hb=document.createElement('div');hb.className='hintbox';hb.innerHTML='<div class="hx"></div><button class="btn" type="button">Подсказка</button>';
+  const anchor=side.querySelector('p');anchor?anchor.insertAdjacentElement('afterend',hb):side.appendChild(hb);
+  let lv=0;const btn=hb.querySelector('button');
+  btn.addEventListener('click',e=>{e.stopPropagation();const L=list();lv=Math.min(lv+1,L.length);
+    hb.querySelector('.hx').innerHTML=L.slice(0,lv).map(t=>`<p>${t}</p>`).join('');btn.textContent=lv<L.length?'Ещё подсказка':'Подсказка';
+    if(S)S.stats.hints=(S.stats.hints||0)+1;cv._onHint&&cv._onHint(lv,L.length);});}
 function boardBG(x,W){x.fillStyle='#0b1d36';x.fillRect(0,0,W,W);x.strokeStyle='rgba(140,190,255,.08)';x.lineWidth=1;
   for(let i=0;i<=W;i+=30){x.beginPath();x.moveTo(i,0);x.lineTo(i,W);x.stroke();x.beginPath();x.moveTo(0,i);x.lineTo(W,i);x.stroke();}}
 // П0.3: выпускной чертёж — квадрат по узлам сетки (евклидов город, всё сходится)
-function puzzleSquare(cv,side,close){const x=cv.getContext('2d'),W=900,N=8,m=110,st=(W-2*m)/N;let P=[],ok=false;
+function puzzleSquare(cv,side,close){const x=cv.getContext('2d'),W=900,N=8,m=110,st=(W-2*m)/N;let P=[],ok=false,ghost=false;
+  const GH=[[2,2],[6,2],[6,6],[2,6]];cv._onHint=(lv,n)=>{if(lv>=n&&!ghost){ghost=true;draw();}};
   side.innerHTML=`<div class="ch">Академия Прямизны · выпускной экзамен</div><h4>Начертить квадрат</h4><p>Отметьте четыре вершины по узлам сетки — по порядку обхода. Стол проверит равенство сторон и углов.</p><p class="st"></p><div class="row"><button class="btn" data-k="r">Стереть</button><button class="btn" data-k="x">Отойти от доски</button></div>`;
   const node=(i,j)=>[m+i*st,m+j*st];
   function ang(a,b,c){const u=[a[0]-b[0],a[1]-b[1]],v=[c[0]-b[0],c[1]-b[1]];return Math.round(Math.acos((u[0]*v[0]+u[1]*v[1])/Math.hypot(...u)/Math.hypot(...v))*180/Math.PI);}
   function draw(){x.fillStyle='#efe6cf';x.fillRect(0,0,W,W);x.strokeStyle='rgba(60,70,110,.18)';x.lineWidth=2;
     for(let i=0;i<=N;i++){x.beginPath();x.moveTo(...node(i,0));x.lineTo(...node(i,N));x.stroke();x.beginPath();x.moveTo(...node(0,i));x.lineTo(...node(N,i));x.stroke();}
+    if(ghost&&!ok){x.setLineDash([14,12]);x.strokeStyle='rgba(138,95,44,.55)';x.lineWidth=4;x.beginPath();GH.forEach((q,k)=>{const n=node(...q);k?x.lineTo(...n):x.moveTo(...n);});x.closePath();x.stroke();x.setLineDash([]);
+      GH.forEach((q,k)=>{const n=node(...q);x.fillStyle='rgba(138,95,44,.35)';x.beginPath();x.arc(...n,24,0,7);x.fill();x.fillStyle='#5a3c18';x.font='600 30px IBM Plex Mono, monospace';x.textAlign='center';x.fillText(String(k+1),n[0]-34,n[1]-30);});}
     x.strokeStyle='#1b2340';x.lineWidth=5;x.beginPath();P.forEach((q,k)=>{const n=node(...q);k?x.lineTo(...n):x.moveTo(...n);});if(P.length===4)x.closePath();x.stroke();
     P.forEach((q,k)=>{const n=node(...q);x.fillStyle='#8a5f2c';x.beginPath();x.arc(...n,11,0,7);x.fill();});
     if(P.length===4){const V=P.map(q=>node(...q));x.fillStyle='#1b2340';x.font='600 30px IBM Plex Mono, monospace';x.textAlign='center';
@@ -1775,6 +1811,7 @@ function puzzleCompat(cv,side,close){const x=cv.getContext('2d'),W=900,Cx=W/2,R=
     if(!c.ok){stt.textContent='Это построение лжёт. '+S0.why;AU.tone(110,0.3,'square',0.03);return;}
     done.add(c.d);stt.innerHTML='<span style="color:#9fdc8a">Верно.</span> '+S0.why;AU.pick();st++;
     if(st>=steps.length){ok=true;draw();side.querySelector('.opts').innerHTML='';side.querySelector('.q2').innerHTML='<b>Город становится лоскутным — и ни один лоскут не лжёт.</b>';setTimeout(()=>close(true),3200);}else ask();});
+  cv._hints=base=>[...base,'К этому шагу: '+steps[Math.min(st,steps.length-1)].why];
   ask();}
 // «Щель»: сколько многогранников с данным двугранным углом закрывают ребро
 function puzzleGap(cv,side,close){const stages=[{n:'Прямые додекаэдры Тюрьмы {5,3,4}',a:90},{n:'Кубы Цитадели {4,3,5}',a:72}];let st=0,n=1,lockT=false;
@@ -1857,9 +1894,57 @@ function mapMarks(){return LV&&LV.marks?LV.marks(S):[];}
 const EXPO={prologue:0.5,ch1:1,ch2:0.62,ch3:0.55,ch4:0.62,ch5:0.7};
 function render(now){const SC=sceneBegin();let ob=objects();if(ob.length>16){const p=S.A.pos();ob=ob.map(o=>({o,d:S.A.dist(p,o.pos)})).sort((a,b)=>a.d-b.d).slice(0,16).map(x=>x.o);}S.A.render(SC,now,ob);if(typeof POST!=='undefined')POST.cfg.expo=EXPO[CH().id]??1;sceneEnd(SC,now);}
 const ui={obj(){const L=$('mlist');if(!L||!S)return;$('mchap').textContent=CH().n+' · '+CH().title;
-    L.innerHTML=LV.objectives(S).map(o=>`<li class="${o.done?'done':o.locked?'locked':''}">${o.t}</li>`).join('');
+    const os=LV.objectives(S),cur=os.find(o=>!o.done&&!o.locked);
+    L.innerHTML=os.map((o,i)=>`<li data-i="${i}" class="${o.done?'done':o.locked?'locked':''}${o===cur?' cur':''}">${o.t}</li>`).join('');
     $('ab-blink').style.display=S.abil.blink?'':'none';$('ab-lens').classList.toggle('off',!S.abil.lens);$('ab-decoy').classList.toggle('off',!S.abil.decoy);}};
+// ───────── подсказки и указатель «Куда?» ─────────
+// Задание: {t, done, locked, k — ключ подсказки в STORY.hints[глава], at — где цель (функция → точка)}.
+function curObj(){if(!S||!LV)return null;return LV.objectives(S).find(o=>!o.done&&!o.locked)||null;}
+function objTarget(o){try{return o&&o.at?o.at():null;}catch(e){console.error(e);return null;}}
+function hintList(o){const H=((STORY.hints||{})[CH().id]||{})[o&&o.k];return H&&H.length?H:['Подсказки к этому заданию нет — осмотритесь: нужные предметы светятся, а у цели появляется надпись с клавишей F.'];}
+function openHint(o){o=o||curObj();if(!o||!S||S.over)return;if(S.dlg&&!hintEl.classList.contains('on'))return;
+  S.dlg=true;aiming=false;try{if(document.pointerLockElement)document.exitPointerLock();}catch(_){}
+  S.hintLv=S.hintLv||{};const H=hintList(o);let lv=Math.max(1,S.hintLv[o.k]||1);S.stats.hints=(S.stats.hints||0)+(S.hintLv[o.k]?0:1);S.hintLv[o.k]=lv;
+  const draw=()=>{const tgt=!o.done&&!o.locked&&objTarget(o);
+    hintEl.innerHTML=`<div class="ch">Подсказка · ${CH().n}</div><h4>${o.t}</h4>${H.slice(0,lv).map((t,i)=>`<p class="${i<lv-1?'old':''}">${t}</p>`).join('')}
+    <div class="row">${lv<H.length?'<button class="btn" data-h="more">Ещё подсказка</button>':''}${tgt?'<button class="btn main" data-h="path">Показать путь</button>':''}<button class="btn" data-h="x">Закрыть</button></div>`;};
+  draw();hintEl.classList.add('on');
+  hintEl.onclick=e=>{const k=e.target.closest('[data-h]')?.dataset.h;if(!k)return;
+    if(k==='more'){lv=Math.min(H.length,lv+1);S.hintLv[o.k]=lv;draw();return;}
+    closeHint();if(k==='path')startGuide(o);};
+  hintEl._path=()=>{closeHint();startGuide(o);};}
+function closeHint(){if(!hintEl.classList.contains('on'))return;hintEl.classList.remove('on');hintEl.innerHTML='';hintEl._path=null;if(S)S.dlg=false;lock();}
+function startGuide(o){o=o||curObj();if(!o)return;if(!objTarget(o)){openHint(o);return;}
+  S.guide={k:o.k,until:S.time+18};toast(TOUCH()?'Идите к золотой метке':'Идите к золотой метке · H — подсказка');}
+function whereTo(){if(!S||S.over||S.dlg)return;const o=curObj();if(!o){toast('Все задания выполнены');return;}if(objTarget(o))startGuide(o);else openHint(o);}
+$('mlist').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(!li||!S||S.over||S.dlg)return;e.stopPropagation();
+  const o=LV.objectives(S)[+li.dataset.i];if(!o)return;if(o.locked){toast('Сначала — предыдущие задания');return;}if(o.done){toast('Это уже сделано');return;}openHint(o);});
+function updateGuide(){const g=$('mguide'),ar=$('mguide-arr'),hide=()=>{g.style.display=ar.style.display='none';};
+  if(!S||!S.guide||S.over||S.dlg||S.paused||S.time>S.guide.until){if(S&&S.guide&&S.time>S.guide.until)S.guide=null;return hide();}
+  const o=LV.objectives(S).find(q=>q.k===S.guide.k&&!q.done&&!q.locked),T=objTarget(o);if(!T){S.guide=null;return hide();}
+  const A=S.A,p=A.pos(),d=A.dist(p,T);if(d<0.25){S.guide=null;return hide();}
+  const wp=A.nav?A.nav(p,T):T,dir=A.dirTo(p,wp),b=[0,1,2].map(k=>A.basis(k)),x=md(dir,b[0]),y=md(dir,b[1]),z=md(dir,b[2]);
+  let extra='';
+  if(A.kind==='rooms'){const ri=A.roomOf(wp),ci=A.roomOf(p);if(ri>=0&&ri!==ci)extra='через: '+A.roomName(ri);}
+  if(A.kind==='house'){const tf_=A.roomOf(T)-100,cf=A.roomOf(p)-100;if(tf_!==cf)extra=(tf_>cf?'▲ вверх':'▼ вниз')+' — этаж '+tf_;}
+  const name=o.t.replace(/\s*[(—].*$/,'').slice(0,42);
+  g.lastChild.innerHTML=`${name} · ${fmt(d,1)}${extra?'<br>'+extra:''}`;
+  const tf=fovTan(),W=innerWidth,H=innerHeight;
+  if(z>0.05){const sx=W/2+(x/z)/tf*H/2,sy=H/2-(y/z)/tf*H/2;
+    if(sx>50&&sx<W-50&&sy>50&&sy<H-70){g.style.display='block';g.firstChild.style.display='';ar.style.display='none';g.style.left=sx+'px';g.style.top=sy+'px';return;}}
+  // цель сбоку — стрелка у края в её сторону; за спиной — влево или вправо, куда ближе повернуть
+  let ax=x,ay=y;if(z>0.05){ax=x/z;ay=y/z;}else{ax=x>=0?1:-1;ay=0;g.lastChild.innerHTML+='<br>↻ развернитесь';}
+  const a=Math.atan2(ay,ax),c=Math.cos(a),sn=Math.sin(a);
+  const k=Math.min((W/2-46)/Math.max(Math.abs(c),1e-6),(H/2-46)/Math.max(Math.abs(sn),1e-6)),px=W/2+c*k,py=H/2-sn*k;
+  ar.style.display='block';ar.style.left=(px-17)+'px';ar.style.top=(py-20)+'px';ar.style.transform=`rotate(${-a}rad)`;
+  g.style.display='block';g.firstChild.style.display='none';g.style.left=(px-c*90)+'px';g.style.top=(py+sn*60)+'px';}
+// мягкий намёк: если текущее задание долго не меняется
+function nudge(){const o=curObj();if(!o||S.over||S.dlg)return;
+  if(S.nudgeK!==o.k){S.nudgeK=o.k;S.nudgeT=S.time;return;}
+  S.nudged=S.nudged||{};if(S.time-S.nudgeT>120&&!S.nudged[o.k]&&!S.guide){S.nudged[o.k]=1;
+    S.subs.push({who:'—',text:'Не знаете, куда идти? '+(TOUCH()?'Нажмите на задание вверху слева или кнопку «Куда?»':'Нажмите H')+' — там подсказка и путь к цели.',dur:8});}}
 function hud(){
+  nudge();
   $('mmana').textContent=fmt(S.mana);$('mfill').style.width=(S.mana*100).toFixed(1)+'%';
   $('mclar').textContent=fmt(S.clar);$('mcfill').style.width=(S.clar*100).toFixed(1)+'%';$('mclar').parentNode.style.display=$('mcfill').parentNode.style.display=S.abil.lens?'':'none';
   const t=S.over||S.paused||S.dlg?null:interactTarget();const pe=$('mprompt');
@@ -1942,7 +2027,7 @@ function lock(){if(matchMedia('(pointer:coarse)').matches||!active||document.poi
 function controlsHTML(ch){const c=CHS[ch];const fl=c.engine==='flat';
   return `<div class="ctrls"><b>W A S D</b><span>${c.engine==='plane'?'идти по равнине':c.engine==='house'?'идти по этажу':'идти (пространство без «низа»)'}; Пробел и C — вверх и вниз</span><b>Shift</b><span>бежать${fl?'':' — громко, стражи слышат'}</span>
   ${fl?'':`<b>ПКМ (держать)</b><span>геодезический рывок: прицел, отпустить — переместиться</span><b>V</b><span>Линза Абсолюта: стражи и их взгляд сквозь стены</span><b>G (держать)</b><span>зеркало σ — отражение, которое уводит стражей</span>`}
-  <b>F</b><span>${fl?'снять показания, взять предмет':'усыпить стража со спины, взять предмет, погасить лампу'}</span>${c.engine==='rooms'?'<b>Tab</b><span>планшет-карта</span>':''}<b>K / L</b><span>сохранить / загрузить</span><b>Esc</b><span>пауза</span></div>`;}
+  <b>F</b><span>${fl?'снять показания, взять предмет':'усыпить стража со спины, взять предмет, погасить лампу'}</span>${c.engine==='rooms'?'<b>Tab</b><span>планшет-карта</span>':''}<b>H</b><span>подсказка к заданию и путь к цели (на телефоне — нажать на задание или кнопку «Куда?»)</span><b>K / L</b><span>сохранить / загрузить</span><b>Esc</b><span>пауза</span></div>`;}
 function title(){
   const cur=Math.min(campaign.unlocked,CHS.length-1);
   screenShow(`<div class="crest">${emblemSVG()}<div class="wordmark">${FONT.svg('Пятый Постулат',{h:'58px',weight:1.35})}</div><div class="ch">игра о геометрии Лобачевского</div></div>
@@ -2034,6 +2119,7 @@ function exit(){active=false;aiming=false;mapOn=false;mapC.classList.remove('on'
 
 // ───────── ввод ─────────
 function key(e,down){if(!active)return false;const k=e.code;
+  if(hintEl.classList.contains('on')){if(down){if(k==='Escape'||k==='KeyH')closeHint();else if(k==='Enter'&&hintEl._path)hintEl._path();}return true;}
   if(S&&S.dlg){if(tbl.classList.contains('on')){if(down&&k==='Escape'){tbl.querySelector('[data-k=x]')?.click();}return true;}
     if(down&&(k==='Space'||k==='Enter'||k==='KeyF')&&dlg._next){e.preventDefault();dlg._next();}return true;}
   if(screen.classList.contains('on')||!S)return /^(Digit\d|KeyR|KeyH)$/.test(k);
@@ -2047,6 +2133,7 @@ function key(e,down){if(!active)return false;const k=e.code;
   if(k==='KeyK'){save();return true;}
   if(k==='KeyL'){if(hasSave()&&load())begin();return true;}
   if(k==='Escape'||k==='KeyP'){pause();return true;}
+  if(k==='KeyH'){openHint();return true;}
   if(/^(Digit\d|KeyR|KeyH)$/.test(k))return true;
   return false;}
 canvas.addEventListener('contextmenu',e=>{if(active)e.preventDefault();});
@@ -2063,6 +2150,7 @@ $('mprompt').addEventListener('click',()=>{if(S&&!S.dlg&&!S.paused)interact();})
 const tgl=(id,code)=>{const b=$(id);b.addEventListener('click',()=>{const on=!keys.has(code);on?keys.add(code):keys.delete(code);b.classList.toggle('on',on);});};
 tgl('mt-run','ShiftLeft');tgl('mt-crouch','ControlLeft');
 $('mt-map').addEventListener('click',()=>{if(!S||screen.classList.contains('on'))return;mapOn=!mapOn;mapC.classList.toggle('on',mapOn);$('mt-map').classList.toggle('on',mapOn);});
+$('mt-where').addEventListener('click',whereTo);
 $('mrot-x').addEventListener('click',()=>document.body.classList.add('p5rotok'));
 function touchReset(){for(const c of ['ShiftLeft','ControlLeft'])keys.delete(c);for(const id of ['mt-run','mt-crouch','mt-map'])$(id).classList.remove('on');mapOn=false;mapC.classList.remove('on');
   $('mt-crouch').style.display=S&&(CH().id==='prologue'||CH().id==='ch4')?'block':'none';}
@@ -2073,6 +2161,7 @@ function goFull(){const d=document.documentElement;try{const r=(d.requestFullscr
 function frame(dt,now){
   if(S&&!S.paused&&!S.over&&!S.dlg)update(dt);else look=[0,0];
   if(S)render(now);
+  if(S)updateGuide();
   if(S&&now-(frame.h||0)>60){frame.h=now;hud();}
 }
 {const b=document.createElement('button');b.innerHTML='<kbd>7</kbd>Пятый Постулат';b.style.borderColor='var(--brass)';b.addEventListener('click',open);worldsEl.appendChild(b);}
@@ -2080,6 +2169,6 @@ addEventListener('keydown',e=>{if(!active&&e.code==='Digit7'&&!(e.target.tagName
 if(location.hash==='#archive'||location.hash==='#game')setTimeout(open,0);
 
 return {get active(){return active;},frame,key,open,exit,
-  _:{LEVELS,get S(){return S;},set S(v){S=v;},fresh,update,start,act,campaign:()=>campaign,PROG,frameAt,aimTarget,objects,interactTarget,interact,debate,startEscape,openTable}};
+  _:{LEVELS,get S(){return S;},set S(v){S=v;},get LV(){return LV;},curObj,objTarget,whereTo,openHint,fresh,update,start,act,campaign:()=>campaign,PROG,frameAt,aimTarget,objects,interactTarget,interact,debate,startEscape,openTable}};
 })();
 window.MISSION=GAME;window.GAME=GAME;
